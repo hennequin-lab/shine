@@ -194,6 +194,10 @@ body { background: var(--bg); color: var(--fg);
           background: #0a0a0a; cursor: crosshair; }
 .curwrap iframe { position: absolute; inset: 0; width: 100%;
                  height: 100%; border: 0; }
+/* the laser glass: transparent, sits above the mirror — an iframe
+   swallows pointer events, so the sweep must land on something else */
+.laser-glass { position: absolute; inset: 0; cursor: crosshair;
+               touch-action: none; }
 .laser-hint { position: absolute; inset: 0; display: flex;
               align-items: center; justify-content: center;
               color: #3a3a3a; font-size: 13px; pointer-events: none;
@@ -254,6 +258,7 @@ button.primary:hover { background: #e66a0e; }
   <div class="stage">
     <div class="curwrap" id="curwrap">
       <iframe id="cur-frame" src="/?mirror=1#1" title="current slide"></iframe>
+      <div id="laser-glass" class="laser-glass"></div>
       <div class="laser-hint" id="laser-hint">sweep here to point —
         mirrored on the projected slide</div>
     </div>
@@ -342,16 +347,16 @@ nextFrame.addEventListener("load", syncFrames);
 
 /* the laser: sweeping the current-slide preview points at the real
    slide — the mirror here and the projected deck both render the dot */
-var wrap = document.getElementById("curwrap");
+var glass = document.getElementById("laser-glass");
 var hint = document.getElementById("laser-hint");
-wrap.addEventListener("pointermove", function(e){
-  var r = wrap.getBoundingClientRect();
+glass.addEventListener("pointermove", function(e){
+  var r = glass.getBoundingClientRect();
   var x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   var y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
   hint.style.opacity = "0";
   bc.postMessage(JSON.stringify({ laser: { x: x, y: y } }));
 });
-wrap.addEventListener("pointerleave", function(){
+glass.addEventListener("pointerleave", function(){
   hint.style.opacity = "1";
   bc.postMessage(JSON.stringify({ laser: null }));
 });

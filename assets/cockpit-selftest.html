@@ -5,6 +5,7 @@
 <div id="out" style="white-space:pre"></div>
 <iframe id="A" src="/" style="display:none"></iframe>
 <iframe id="B" src="/?mirror=1#1" style="display:none"></iframe>
+<iframe id="C" src="/presenter" style="display:none"></iframe>
 <script>
 "use strict";
 var out = [];
@@ -107,6 +108,55 @@ function run(){
       return ["A", "B"].every(function(id){
         var el = activeDoc(id).getElementById("shine-laser");
         return el && el.style.opacity === "1";
+      });
+    });
+  });
+
+  /* the pointer path: sweeping the cockpit's laser glass (above its
+     current-slide mirror) must light the laser everywhere — an iframe
+     swallows pointer events, so a listener on the wrapper around it
+     never fires; the glass is the fix, and this is its regression test */
+  p = p.then(function(){
+    return step("the cockpit page is up", function(){
+      var g = activeDoc("C").getElementById("laser-glass");
+      if (!g) throw "no laser glass in the cockpit";
+    }, function(){ return !!activeDoc("C").getElementById("laser-glass"); });
+  });
+  p = p.then(function(){
+    var g = activeDoc("C").getElementById("laser-glass");
+    var r = g.getBoundingClientRect();
+    g.dispatchEvent(new PointerEvent("pointermove", {
+      bubbles: true, clientX: r.left + r.width / 2,
+      clientY: r.top + r.height / 2 }));
+  });
+  p = p.then(function(){
+    return step("sweeping the cockpit glass lights the laser", function(){
+      ["A", "B"].forEach(function(id){
+        var el = activeDoc(id).getElementById("shine-laser");
+        if (!el || el.style.opacity !== "1")
+          throw id + " laser not lit from the cockpit glass";
+      });
+    }, function(){
+      return ["A", "B"].every(function(id){
+        var el = activeDoc(id).getElementById("shine-laser");
+        return el && el.style.opacity === "1";
+      });
+    });
+  });
+  p = p.then(function(){
+    var g = activeDoc("C").getElementById("laser-glass");
+    g.dispatchEvent(new PointerEvent("pointerleave"));
+  });
+  p = p.then(function(){
+    return step("leaving the glass fades it", function(){
+      ["A", "B"].forEach(function(id){
+        var el = activeDoc(id).getElementById("shine-laser");
+        if (!el || el.style.opacity !== "0") throw id + " did not fade";
+      });
+    }, function(){
+      return ["A", "B"].every(function(id){
+        var el = activeDoc(id).getElementById("shine-laser");
+        return el && el.style.opacity === "0";
       });
     });
   });

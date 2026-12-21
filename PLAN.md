@@ -562,6 +562,20 @@ verify in browser, update §6.
   a needle [src="/?mirror=1"] that cannot match [src="/?mirror=1#1"]
   — an hour of "stale binary" theories over a quote.)  All 62 tests
   green; test_serve now pins the cockpit's mirror structure.
+  **Addendum (S24, found live by the owner)**: the laser was dead in
+  the real cockpit — the listener sat on the wrapper around the
+  current-slide mirror, and **an iframe swallows every pointer event
+  that lands on it**: pointermove never fired.  The selftest had
+  driven only the BroadcastChannel side and never the pointer path —
+  so the harness grew a third iframe mounting [/presenter] itself,
+  dispatching synthetic PointerEvents on the new invisible laser
+  glass ([#laser-glass], which sits above the mirror and captures the
+  sweep; pointerleave does not bubble, so the listeners live on the
+  glass).  10/10 PASS twice — this bug class is now pinned.
+  Also worth knowing: BroadcastChannel is per-browser on one machine —
+  the cockpit's mirrors/notes work on any device (they live inside
+  the cockpit page), but the laser and the deck-following need the
+  deck tab and the cockpit in the same browser.
   Next: **M10** — the
   geom-rep pilot (`talks/` + `Shine_raven` bridge, 10-min CGA intro
   and steered 23-DoF arm).
