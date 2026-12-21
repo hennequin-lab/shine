@@ -1,0 +1,7 @@
+(executable
+ (name slides)
+ (libraries shine))
+
+(executable
+ (name lorenz)
+ (libraries shine))

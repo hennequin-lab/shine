@@ -1,0 +1,5 @@
+(library
+ (name shine)
+ (public_name shine)
+ (private_modules repr metrics steps livecore svg)
+ (libraries tw tw.html cohttp-eio eio eio_main bos logs fmt cstruct yojson))

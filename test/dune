@@ -1,0 +1,20 @@
+; Windtrap captures logs under <build-dir>/_tests and test_serve/test_live
+; bind sockets and fork server children, so these run on the real
+; filesystem: the dune language stays at 3.24 (see dune-project) because
+; 3.25's Landlock sandboxing breaks both.
+
+(tests
+ (names test_render test_audit test_components test_diagram test_preview)
+ (libraries shine windtrap))
+
+(test
+ (name test_serve)
+ (libraries shine windtrap cohttp-eio eio eio_main cstruct fmt uri))
+
+(test
+ (name test_live)
+ (libraries shine windtrap cohttp-eio eio eio_main cstruct fmt uri yojson))
+
+(executable
+ (name sse_spike)
+ (libraries cohttp-eio eio eio_main cstruct fmt uri))
