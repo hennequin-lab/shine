@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>cockpit self-test</title></head>
+<body style="font-family:monospace;font-size:14px;color:#0a0">
+<div id="out" style="white-space:pre"></div>
+<iframe id="A" src="/" style="display:none"></iframe>
+<iframe id="B" src="/?mirror=1#1" style="display:none"></iframe>
+<script>
+"use strict";
+var out = [];
+function say(s){ out.push(s); document.getElementById("out").textContent = out.join("\n"); }
+function activeDoc(id){ return document.getElementById(id).contentDocument; }
+function activeSlide(id){
+  var d = activeDoc(id);
+  var s = d.querySelector(".shine-slide.shine-on");
+  return s ? s.getAttribute("data-i") : "(none)";
+}
+function visCount(id){
+  var d = activeDoc(id);
+  return d.querySelectorAll(".shine-vis").length;
+}
+var bc = new BroadcastChannel("shine-deck");
+
+/* wait in short slices until the check passes: real-time delivery
+   (BroadcastChannel) catches up while virtual time advances */
+function waitUntil(cond){
+  return new Promise(function(res){
+    var n = 0;
+    (function slice(){
+      if (cond() || n++ > 60) res();
+      else setTimeout(slice, 200);
+    })();
+  });
+}
+function step(name, fn, cond){
+  return waitUntil(cond || function(){ return true; }).then(function(){
+    try { fn(); say("PASS " + name); }
+    catch(e){ say("FAIL " + name + " — " + e); }
+  });
+}
+
+function run(){
+  var p = Promise.resolve();
+
+  p = p.then(function(){
+    return step("both decks render", function(){
+      if (activeSlide("A") === "(none)") throw "leader never showed a slide";
+      if (activeSlide("B") === "(none)") throw "mirror never showed a slide";
+    }, function(){ return activeSlide("A") !== "(none)" && activeSlide("B") !== "(none)"; });
+  });
+
+  /* a goto command navigates the leader, never the mirror */
+  p = p.then(function(){ bc.postMessage(JSON.stringify({cmd:"goto", slide:2})); });
+  p = p.then(function(){
+    return step("cockpit command navigates the leader only", function(){
+      if (activeSlide("A") !== "2") throw "leader is on " + activeSlide("A");
+      if (activeSlide("B") === "2") throw "mirror followed a command (it must not)";
+    }, function(){ return activeSlide("A") === "2" && activeSlide("B") === "0"; });
+  });
+
+  /* a next command steps the leader again */
+  /* next = a press: on a fragment slide it reveals the next fragment,
+     on the last fragment it moves on — accept either, as the deck does */
+  var before = visCount("A");
+  p = p.then(function(){
+    before = visCount("A");
+    bc.postMessage(JSON.stringify({cmd:"next"}));
+  });
+  p = p.then(function(){
+    return step("next advances the leader (slide or fragment)", function(){
+      var moved = activeSlide("A") === "3" || visCount("A") > before;
+      if (!moved) throw "leader is on " + activeSlide("A") + ", nothing revealed";
+    }, function(){ return activeSlide("A") === "3" || visCount("A") > before; });
+  });
+
+  /* postMessage drives the mirror: slide and fragment depth */
+  p = p.then(function(){
+    document.getElementById("B").contentWindow.postMessage(
+      { slide: 1, step: 1 }, location.origin);
+  });
+  p = p.then(function(){
+    return step("mirror follows postMessage (slide)", function(){
+      if (activeSlide("B") !== "1") throw "mirror is on " + activeSlide("B");
+    }, function(){ return activeSlide("B") === "1"; });
+  });
+  p = p.then(function(){
+    document.getElementById("B").contentWindow.postMessage(
+      { slide: 1, step: 4 }, location.origin);
+  });
+  p = p.then(function(){
+    return step("mirror follows postMessage (fragment depth)", function(){
+      var n = visCount("B");
+      if (n < 3) throw "only " + n + " visible fragments at step 4";
+    }, function(){ return visCount("B") >= 3; });
+  });
+
+  /* the laser broadcast renders on the leader and on the laser mirror */
+  p = p.then(function(){ bc.postMessage(JSON.stringify({laser:{x:0.5, y:0.5}})); });
+  p = p.then(function(){
+    return step("laser renders on the deck and the current mirror", function(){
+      ["A", "B"].forEach(function(id){
+        var el = activeDoc(id).getElementById("shine-laser");
+        if (!el) throw "no laser element in " + id;
+        if (el.style.opacity !== "1") throw id + " laser not lit";
+      });
+    }, function(){
+      return ["A", "B"].every(function(id){
+        var el = activeDoc(id).getElementById("shine-laser");
+        return el && el.style.opacity === "1";
+      });
+    });
+  });
+
+  p = p.then(function(){ bc.postMessage(JSON.stringify({laser:null})); });
+  p = p.then(function(){
+    return step("laser fades on release", function(){
+      ["A", "B"].forEach(function(id){
+        var el = activeDoc(id).getElementById("shine-laser");
+        if (!el || el.style.opacity !== "0") throw id + " laser did not fade";
+      });
+    }, function(){
+      return ["A", "B"].every(function(id){
+        var el = activeDoc(id).getElementById("shine-laser");
+        return el && el.style.opacity === "0";
+      });
+    });
+  });
+
+  p.then(function(){ say("DONE"); });
+}
+window.addEventListener("load", run);
+</script>
+</body>
+</html>

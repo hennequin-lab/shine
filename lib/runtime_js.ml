@@ -14,7 +14,7 @@ var cur = 0, steps = 1;
 var bc = null;
 try { bc = new BroadcastChannel("shine-deck"); } catch (e) {}
 function broadcast(){
-  if (!bc) return;
+  if (!bc || isMirror) return;
   bc.postMessage(JSON.stringify({ slide: cur, step: steps }));
 }
 
@@ -33,20 +33,42 @@ function ensureLaser(){
   }
   return laserEl;
 }
-if (bc) bc.onmessage = function(e){
+if (bc && (!isMirror || mirrorLaser)) bc.onmessage = function(e){
   try {
     var msg = JSON.parse(e.data);
-    if (msg.laser === undefined) return;
-    var el = ensureLaser();
-    if (msg.laser === null){
-      el.style.opacity = "0";
-    } else {
-      el.style.left = (msg.laser.x * canvas.offsetWidth) + "px";
-      el.style.top = (msg.laser.y * canvas.offsetHeight) + "px";
-      el.style.opacity = "1";
+    if (msg.laser !== undefined){
+      var el = ensureLaser();
+      if (msg.laser === null){
+        el.style.opacity = "0";
+      } else {
+        el.style.left = (msg.laser.x * canvas.offsetWidth) + "px";
+        el.style.top = (msg.laser.y * canvas.offsetHeight) + "px";
+        el.style.opacity = "1";
+      }
+      return;
+    }
+    /* the projected deck obeys the cockpit */
+    if (!isMirror && msg.cmd !== undefined){
+      if (msg.cmd === "next") next();
+      else if (msg.cmd === "prev") prev();
+      else if (msg.cmd === "goto" && typeof msg.slide === "number")
+        show(msg.slide < 0 ? slides.length + msg.slide : msg.slide);
     }
   } catch (err) {}
 };
+
+/* mirror sync: the cockpit posts {slide, step} into the iframe */
+window.addEventListener("message", function(e){
+  if (!isMirror || e.origin !== location.origin) return;
+  var m = e.data;
+  if (!m || typeof m.slide !== "number") return;
+  show(m.slide);
+  if (typeof m.step === "number" && m.step > 1){
+    steps = Math.max(1, Math.min(m.step,
+      parseInt(slides[cur].getAttribute("data-steps") || "1", 10)));
+    applyFrag();
+  }
+});
 
 function fit(){
   var W = canvas.offsetWidth, H = canvas.offsetHeight;
@@ -58,6 +80,15 @@ fit();
 
 var isShot = /[?&]shot=1(?:&|$)/.test(location.search);
 if (isShot) document.documentElement.classList.add("shine-shot");
+
+/* mirror mode: a follower copy of the deck inside the cockpit
+   ([?mirror=1] renders the laser too, [?mirror=next] does not).
+   It never broadcasts or navigates itself — the cockpit drives it
+   over postMessage — and it does not poll for reloads: the cockpit
+   reloads its mirrors when the deck rebuilds. */
+var isMirror = /[?&]mirror=(1|next)(?:&|$)/.test(location.search);
+var mirrorLaser = /[?&]mirror=1(?:&|$)/.test(location.search);
+if (isMirror) document.documentElement.classList.add("shine-mirror");
 
 function syncLiveStep(){
   var lp = slides[cur].querySelectorAll(".shine-live[data-live]");
@@ -181,8 +212,28 @@ function prev(){
   else show(cur - 1);
 }
 
+/* navigation keys, as the cockpit commands understand them */
+var NAVCMD = {
+  "ArrowRight": { cmd: "next" }, "ArrowDown": { cmd: "next" },
+  "PageDown": { cmd: "next" }, " ": { cmd: "next" },
+  "ArrowLeft": { cmd: "prev" }, "ArrowUp": { cmd: "prev" },
+  "PageUp": { cmd: "prev" },
+  "Home": { cmd: "goto", slide: 0 }, "End": { cmd: "goto", slide: -1 }
+};
 document.addEventListener("keydown", function(e){
   if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (isMirror){
+    /* a focused mirror forwards navigation to the cockpit rather than
+       swallowing the keypress or navigating itself */
+    if (NAVCMD[e.key]){
+      e.preventDefault();
+      parent.postMessage({
+        cmd: NAVCMD[e.key].cmd,
+        slide: NAVCMD[e.key].slide
+      }, location.origin);
+    }
+    return;
+  }
   switch (e.key){
   case "ArrowRight": case "ArrowDown": case "PageDown": case " ":
     next(); e.preventDefault(); break;
@@ -198,7 +249,7 @@ document.addEventListener("keydown", function(e){
   }
 });
 
-document.addEventListener("click", function(e){
+if (!isMirror) document.addEventListener("click", function(e){
   if (e.target && e.target.closest &&
       e.target.closest("video,a,button,[data-wid],[data-pick],.shine-pad,.shine-live")) return;
   var x = e.clientX / window.innerWidth;
@@ -234,8 +285,9 @@ else document.addEventListener("DOMContentLoaded", function(){
   if (window.katex) typeset();
 });
 
-/* auto-reload: polls only while /changed answers. */
-if (!isShot) (function(){
+/* auto-reload: polls only while /changed answers.  Mirrors are
+   reloaded by the cockpit, which preserves its clock across rebuilds. */
+if (!isShot && !isMirror) (function(){
   var last = null;
   function poll(){
     fetch("/changed").then(function(r){ return r.ok ? r.text() : Promise.reject(); })

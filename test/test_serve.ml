@@ -188,6 +188,19 @@ let routes =
            let st, _, body = get f "/preview/2" in
            is_true (st = `OK);
            starts_with ~prefix:"== slide 2/" body);
+       subtest "the presenter cockpit mounts the deck as mirrors" (fun () ->
+           let st, _, body = get f "/presenter" in
+           is_true (st = `OK);
+           (* the current slide is a laser-carrying mirror, the next a
+              plain one; controls and the agenda drive the deck *)
+           contains ~sub:{|src="/?mirror=1#1"|} body;
+           contains ~sub:{|src="/?mirror=next#2"|} body;
+           contains ~sub:{|id="cur-frame"|} body;
+           contains ~sub:{|id="next-frame"|} body;
+           contains ~sub:{|id="agenda"|} body;
+           contains ~sub:{|onclick="cmd('next')"|} body;
+           contains ~sub:{|BroadcastChannel("shine-deck")|} body);
+
        subtest "/slides.json" (fun () ->
            let _, _, body = get f "/slides.json" in
            contains ~sub:"slides" body);

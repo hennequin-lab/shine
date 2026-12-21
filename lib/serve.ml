@@ -164,74 +164,198 @@ let presenter_html () : string =
 <title>shine — presenter</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
-body { background: #000; color: #d0d0d0; font-family: sans-serif; padding: 24px; min-height: 100vh; display: flex; flex-direction: column; gap: 16px; }
-.clock { font-size: 56px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
-.clock .over { color: #f97316; }
-.sub { text-align: center; font-size: 14px; color: #8a8a8a; }
-.card { background: #141414; border: 1px solid #2a2a2a; border-radius: 10px; padding: 14px 20px; }
-.lbl { font-size: 11px; color: #8a8a8a; text-transform: uppercase; letter-spacing: .15em; margin-bottom: 4px; }
-.title { font-size: 22px; font-weight: 600; }
-.meta { font-size: 13px; color: #8a8a8a; margin-top: 4px; }
-.notes { font-size: 17px; line-height: 1.55; white-space: pre-wrap; min-height: 2em; }
-.progress { height: 5px; background: #1c1c1c; border-radius: 3px; overflow: hidden; }
-.bar { height: 100%; background: #f97316; border-radius: 3px; transition: width .3s; }
-button { background: #f97316; color: #000; border: none; border-radius: 8px; padding: 12px 32px; font-size: 18px; font-weight: 700; cursor: pointer; align-self: center; }
-button:hover { background: #e66a0e; }
-.waiting { color: #8a8a8a; text-align: center; padding: 40px 0; font-size: 16px; }
+:root { --bg:#000; --panel:#141414; --edge:#2a2a2a; --fg:#d0d0d0;
+        --muted:#8a8a8a; --accent:#f97316; --grid:#1c1c1c; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg);
+       font-family: sans-serif; padding: 18px 22px;
+       display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+
+/* top bar: clock, budget, progress */
+.top { display: flex; align-items: baseline; gap: 18px; }
+.clock { font-size: 44px; font-weight: 700;
+         font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.clock.over { color: var(--accent); }
+.sub { font-size: 14px; color: var(--muted); }
+.counter { margin-left: auto; font-size: 15px; color: var(--muted);
+           font-variant-numeric: tabular-nums; }
+.counter b { color: var(--fg); font-size: 18px; }
+.progress { height: 4px; background: var(--grid); border-radius: 3px;
+            overflow: hidden; flex: none; }
+.bar { height: 100%; background: var(--accent); border-radius: 3px;
+       transition: width .3s; }
+
+/* main: current slide (the laser pad) + right column */
+.main { flex: 1; display: flex; gap: 14px; min-height: 0; }
+.stage { flex: 1; display: flex; flex-direction: column; gap: 6px;
+         min-width: 0; }
+.curwrap { position: relative; flex: 1; border-radius: 10px;
+          overflow: hidden; border: 1px solid var(--edge);
+          background: #0a0a0a; cursor: crosshair; }
+.curwrap iframe { position: absolute; inset: 0; width: 100%;
+                 height: 100%; border: 0; }
+.laser-hint { position: absolute; inset: 0; display: flex;
+              align-items: center; justify-content: center;
+              color: #3a3a3a; font-size: 13px; pointer-events: none;
+              transition: opacity .2s; }
+.stagelbl { font-size: 11px; color: var(--muted);
+            text-transform: uppercase; letter-spacing: .15em; }
+
+/* right column: next slide + notes */
+.side { width: 34%; min-width: 320px; display: flex;
+        flex-direction: column; gap: 10px; min-height: 0; }
+.nextwrap { position: relative; aspect-ratio: 16/9; border-radius: 8px;
+            overflow: hidden; border: 1px solid var(--edge);
+            background: #0a0a0a; flex: none; }
+.nextwrap iframe { position: absolute; inset: 0; width: 100%;
+                  height: 100%; border: 0; }
+.card { background: var(--panel); border: 1px solid var(--edge);
+        border-radius: 8px; padding: 10px 14px; }
+.lbl { font-size: 11px; color: var(--muted); text-transform: uppercase;
+       letter-spacing: .15em; margin-bottom: 3px; }
+.title { font-size: 17px; font-weight: 600; }
+.card .lbl { flex: none; }
+.notes { line-height: 1.5; white-space: pre-wrap; overflow-y: auto; }
+.notes.cur { flex: 1; min-height: 0; font-size: 18px; }
+.notes.next { font-size: 13px; color: var(--muted); max-height: 18vh; }
+
+/* bottom: controls + agenda */
+.controls { display: flex; gap: 10px; align-items: center; flex: none; }
+button { background: var(--panel); color: var(--fg);
+         border: 1px solid var(--edge); border-radius: 8px;
+         padding: 10px 26px; font-size: 16px; font-weight: 600;
+         cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: #000;
+                 border-color: var(--accent); }
+button.primary:hover { background: #e66a0e; }
+.frag { color: var(--muted); font-size: 14px;
+        font-variant-numeric: tabular-nums; }
+.agenda { display: flex; gap: 4px; overflow-x: auto; flex: none;
+          padding-bottom: 2px; }
+.agenda button { padding: 5px 0; width: 34px; flex: none;
+                 font-size: 13px; font-variant-numeric: tabular-nums;
+                 border-radius: 5px; }
+.agenda button.here { background: var(--accent); color: #000;
+                      border-color: var(--accent); font-weight: 700; }
+.agenda button.over { color: var(--accent); }
+.waiting { color: var(--muted); text-align: center; padding: 30px 0; }
 </style>
 </head>
 <body>
-<div class="clock"><span id="clock">00:00</span></div>
-<div class="sub" id="budget"></div>
-<div class="card"><div class="lbl">Current</div><div class="title" id="cur-title">waiting for deck…</div><div class="meta" id="cur-meta"></div></div>
-<div class="card"><div class="lbl">Next</div><div class="title" id="next-title"></div></div>
-<div class="card"><div class="lbl">Notes</div><div class="notes" id="notes"></div></div>
-<div class="card"><div class="lbl">Next notes</div><div class="notes" id="next-notes"></div></div>
-<div class="card" style="flex:1;display:flex;flex-direction:column;">
-<div class="lbl">Laser pointer — sweep this area</div>
-<div id="laser-pad" style="flex:1;min-height:160px;aspect-ratio:16/9;background:#0a0a0a;border:1px dashed #2a2a2a;border-radius:8px;position:relative;cursor:crosshair;">
-<div id="laser-hint" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#2a2a2a;font-size:13px;pointer-events:none;transition:opacity .2s;">move mouse here — mirrored on the projected slide</div>
-<div id="laser-dot" style="position:absolute;width:14px;height:14px;border-radius:50%;background:#f97316;box-shadow:0 0 10px 4px rgba(249,115,22,.4);pointer-events:none;transform:translate(-50%,-50%);opacity:0;transition:opacity .2s;"></div>
-</div>
+<div class="top">
+  <div class="clock"><span id="clock">00:00</span></div>
+  <div class="sub" id="budget"></div>
+  <div class="counter" id="counter">waiting for deck…</div>
 </div>
 <div class="progress"><div class="bar" id="bar" style="width:0%"></div></div>
-<button onclick="startTalk()">Start talk</button>
+
+<div class="main">
+  <div class="stage">
+    <div class="curwrap" id="curwrap">
+      <iframe id="cur-frame" src="/?mirror=1#1" title="current slide"></iframe>
+      <div class="laser-hint" id="laser-hint">sweep here to point —
+        mirrored on the projected slide</div>
+    </div>
+    <div class="stagelbl">current — the laser pad</div>
+  </div>
+  <div class="side">
+    <div class="lbl">next</div>
+    <div class="nextwrap"><iframe id="next-frame" src="/?mirror=next#2"
+      title="next slide"></iframe></div>
+    <div class="lbl" id="next-title"></div>
+    <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+      <div class="lbl">notes</div>
+      <div class="notes cur" id="notes"></div>
+    </div>
+    <div class="card"><div class="lbl">next notes</div>
+      <div class="notes next" id="next-notes"></div></div>
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="cmd('prev')">◂ prev</button>
+  <span class="frag" id="frag"></span>
+  <button class="primary" onclick="cmd('next')">next ▸</button>
+  <span class="frag" id="cursor"></span>
+  <button onclick="startTalk()">start talk</button>
+</div>
+<div class="agenda" id="agenda"></div>
+
 <script>
-var meta = null, cur = 0, step = 1, total = 0;
+"use strict";
+var meta = null, cur = 0, step = 1, total = 0, budgetMin = 0;
 var startTime = null, timer = null;
+var curFrame = document.getElementById("cur-frame");
+var nextFrame = document.getElementById("next-frame");
 var bc = new BroadcastChannel("shine-deck");
+
+function fmt(m){
+  var mm = Math.floor(m), ss = Math.floor((m - mm) * 60);
+  return (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
+}
+
+/* the projected deck reports; the cockpit follows */
 bc.onmessage = function(e){
   var s = JSON.parse(e.data);
   if (s.slide === undefined) return;
   cur = s.slide; step = s.step;
   update();
 };
-var pad = document.getElementById("laser-pad");
-var pdot = document.getElementById("laser-dot");
-var phil = document.getElementById("laser-hint");
-pad.addEventListener("mousemove", function(e){
-  var r = pad.getBoundingClientRect();
+/* the mirrors forward navigation they receive (focus inside them);
+   the cockpit relays it to the projected deck */
+window.addEventListener("message", function(e){
+  if (e.origin !== location.origin) return;
+  var m = e.data;
+  if (m && m.cmd !== undefined) bc.postMessage(JSON.stringify(m));
+});
+
+function cmd(c, slide){
+  var m = { cmd: c };
+  if (typeof slide === "number") m.slide = slide;
+  bc.postMessage(JSON.stringify(m));
+}
+document.addEventListener("keydown", function(e){
+  if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  switch (e.key){
+  case "ArrowRight": case "ArrowDown": case "PageDown": case " ":
+    cmd("next"); e.preventDefault(); break;
+  case "ArrowLeft": case "ArrowUp": case "PageUp":
+    cmd("prev"); e.preventDefault(); break;
+  case "Home": cmd("goto", 0); e.preventDefault(); break;
+  case "End": cmd("goto", -1); e.preventDefault(); break;
+  }
+});
+
+/* drive the mirrors: same-origin postMessage, the mirror's runtime
+   applies it (no echo — mirrors never broadcast) */
+function syncFrames(){
+  try {
+    curFrame.contentWindow.postMessage(
+      { slide: cur, step: step }, location.origin);
+    nextFrame.contentWindow.postMessage(
+      { slide: Math.min(cur + 1, total - 1), step: 1 }, location.origin);
+  } catch (e) {}
+}
+curFrame.addEventListener("load", syncFrames);
+nextFrame.addEventListener("load", syncFrames);
+
+/* the laser: sweeping the current-slide preview points at the real
+   slide — the mirror here and the projected deck both render the dot */
+var wrap = document.getElementById("curwrap");
+var hint = document.getElementById("laser-hint");
+wrap.addEventListener("pointermove", function(e){
+  var r = wrap.getBoundingClientRect();
   var x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   var y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-  pdot.style.left = (x * 100) + "%";
-  pdot.style.top = (y * 100) + "%";
-  pdot.style.opacity = "1";
-  phil.style.opacity = "0";
-  bc.postMessage(JSON.stringify({laser:{x:x,y:y}}));
+  hint.style.opacity = "0";
+  bc.postMessage(JSON.stringify({ laser: { x: x, y: y } }));
 });
-pad.addEventListener("mouseleave", function(){
-  pdot.style.opacity = "0";
-  phil.style.opacity = "1";
-  bc.postMessage(JSON.stringify({laser:null}));
+wrap.addEventListener("pointerleave", function(){
+  hint.style.opacity = "1";
+  bc.postMessage(JSON.stringify({ laser: null }));
 });
-fetch("/slides.json").then(function(r){ return r.json(); })
-  .then(function(d){ total = d.total; meta = d.slides; update(); })
-  .catch(function(){ /* no slides.json: static deck mode */ });
 
-function fmt(m){
-  var mm = Math.floor(m), ss = Math.floor((m - mm) * 60);
-  return (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
-}
 function startTalk(){
   startTime = Date.now();
   if (timer) clearInterval(timer);
@@ -242,36 +366,90 @@ function tick(){
   if (!startTime) return;
   var mins = (Date.now() - startTime) / 60000;
   document.getElementById("clock").textContent = fmt(mins);
-  var c = meta && meta[cur];
+
   if (c && c.time > 0){
-    var bud = c.time;
-    if (mins > bud){
+    if (mins > c.time){
       document.getElementById("clock").classList.add("over");
-      document.getElementById("budget").textContent = "over budget by " + fmt(mins - bud);
+      document.getElementById("budget").textContent =
+        "over budget by " + fmt(mins - c.time);
     } else {
       document.getElementById("clock").classList.remove("over");
-      document.getElementById("budget").textContent = fmt(bud - mins) + " remaining on this slide";
+      document.getElementById("budget").textContent =
+        fmt(c.time - mins) + " left on this slide";
     }
   } else {
+    document.getElementById("clock").classList.remove("over");
     document.getElementById("budget").textContent = "";
   }
+  if (budgetMin > 0)
+    document.getElementById("budget").textContent +=
+      "  ·  talk " + fmt(mins) + " of " + fmt(budgetMin);
 }
+
 function update(){
-  if (!meta) return;
-  var c = meta[cur] || {};
-  var n = meta[cur + 1] || {};
-  document.getElementById("cur-title").textContent =
-    (cur + 1) + " / " + meta.length + "   " + (c.title || "(untitled)");
-  document.getElementById("cur-meta").textContent =
-    (c.steps > 1 ? "fragment " + step + " of " + c.steps : "") +
-    (c.time > 0 ? (c.steps > 1 ? "  ·  " : "") + c.time + " min budget" : "");
-  document.getElementById("next-title").textContent =
-    (cur + 1 < meta.length ? (cur + 2) + " / " + meta.length + "   " + (n.title || "(untitled)") : "(end of deck)");
-  document.getElementById("notes").textContent = c.notes || "";
-  document.getElementById("next-notes").textContent = n.notes || "";
-  document.getElementById("bar").style.width =
-    (meta.length > 0 ? ((cur + 1) / meta.length * 100) : 0) + "%";
+  if (meta){
+    var c = meta[cur] || {}, n = meta[cur + 1] || {};
+    document.getElementById("counter").innerHTML =
+      "<b>" + (cur + 1) + "</b> / " + total +
+      (c.title ? "  " + c.title : "  (untitled)");
+    document.getElementById("frag").textContent =
+      c.steps > 1 ? "fragment " + step + " / " + c.steps : "";
+    document.getElementById("next-title").textContent =
+      cur + 1 < total ? (cur + 2) + " / " + total + "  " +
+        (n.title || "(untitled)") : "(end of deck)";
+    document.getElementById("notes").textContent = c.notes || "";
+    document.getElementById("next-notes").textContent = n.notes || "";
+    document.getElementById("bar").style.width =
+      (total > 0 ? ((cur + 1) / total * 100) : 0) + "%";
+    var ag = document.getElementById("agenda");
+    ag.textContent = "";
+    for (var i = 0; i < total; i++){
+      (function(i){
+        var b = document.createElement("button");
+        b.textContent = i + 1;
+        if (i === cur) b.className = "here";
+        if (meta[i] && meta[i].time > 0) b.title =
+          (meta[i].title || "(untitled)") + " — " + meta[i].time + " min";
+        b.onclick = function(){ cmd("goto", i); };
+        ag.appendChild(b);
+      })(i);
+    }
+  }
+  syncFrames();
 }
+
+function loadMeta(){
+  fetch("/slides.json").then(function(r){ return r.json(); })
+    .then(function(d){
+      total = d.slides.length; meta = d.slides; budgetMin = d.total;
+      update();
+    })
+    .catch(function(){});
+}
+loadMeta();
+
+/* follow rebuilds without losing the clock: reload the mirrors and the
+   metadata, keep this page (and its timer) alive.  The projected deck
+   reloads itself and re-broadcasts its position. */
+(function(){
+  var last = null;
+  function poll(){
+    fetch("/changed").then(function(r){
+      return r.ok ? r.text() : Promise.reject();
+    })
+      .then(function(v){
+        if (last !== null && last !== v){
+          curFrame.src = "/?mirror=1#" + (cur + 1);
+          nextFrame.src = "/?mirror=next#" + Math.min(cur + 2, total);
+          loadMeta();
+        }
+        last = v;
+        setTimeout(poll, 1500);
+      })
+      .catch(function(){});
+  }
+  poll();
+})();
 </script>
 </body>
 </html>|}

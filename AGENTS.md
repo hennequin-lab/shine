@@ -170,9 +170,17 @@ revealed state).  Read the PNG with the `read` tool.
 You cannot see the deck.  These are your eyes, in order of effort:
 
 0. **`localhost:8765/presenter`** — the cockpit, in a second browser
-   window: current + next slide, speaker notes, fragment depth, elapsed
-   vs budget.  Press "Start talk" to run the clock.  Syncs from the
-   deck tab over BroadcastChannel; reads [/slides.json].
+   window: the **current and next slides rendered live** as mirror
+   copies of the deck (`?mirror=` mode — followers that never navigate
+   themselves), speaker notes, fragment depth, elapsed vs budget, an
+   agenda strip for jumping.  **Sweeping the current-slide preview is
+   the laser pointer** — mirrored on the projected deck; the cockpit's
+   buttons/keys/agenda drive the deck over BroadcastChannel, and the
+   cockpit follows rebuilds (reload its mirrors, keep its clock).
+   Browser-level self-test of the whole protocol:
+   `chromium --headless=new --virtual-time-budget=30000 --dump-dom
+   "http://localhost:8765/assets/cockpit-selftest.html"` — the page
+   prints PASS/FAIL lines into its own DOM.
 1. **`curl localhost:8765/report`** — JSON diagnostics of the *current*
    build: missing assets, off-canvas/overlapping elements, dead
    keypresses, orphan magic-move keys, unmuted autoplay, low contrast,

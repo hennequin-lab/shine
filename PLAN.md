@@ -539,8 +539,31 @@ verify in browser, update §6.
   :8765 as a hung one-shot verification pipeline; killed, and its
   wrapper then completed.  All 62 tests green, verify.sh green,
   nothing left running.
+- **S24 (cockpit v2, done)**: the presenter view was text cards plus
+  a laser pad pointing at nothing, could not navigate the deck, and
+  ignored rebuilds — the audit.  Now the cockpit mounts the deck
+  itself as two mirrors ([?mirror=1] current — it renders the laser;
+  [?mirror=next] next), driven over same-origin postMessage ({slide,
+  step}); mirror mode in the runtime is a follower (no broadcast, no
+  self-navigation — a focused mirror *forwards* nav keys to the
+  cockpit instead of swallowing them — and no reload polling: the
+  cockpit reloads its mirrors on [/changed], keeping its clock).  The
+  leader deck obeys cockpit commands ({cmd: next/prev/goto}, negative
+  slide = from the end).  The laser pad is gone: sweeping the
+  current-slide preview points at the real slide, dot rendered in the
+  mirror and on the projection.  New: agenda strip (jump), talk-total
+  budget in the top bar.  Verified with a same-origin browser
+  harness ([assets/cockpit-selftest.html], kept): headless chromium
+  runs the leader + a mirror, drives commands/postMessage/laser over
+  BroadcastChannel and prints PASS lines into the DOM — 7/7, twice.
+  Lesson: fixed sleeps under [--virtual-time-budget] race real-time
+  BroadcastChannel delivery — the harness now polls adaptively for
+  each expected condition.  (The one true red herring this session:
+  a needle [src="/?mirror=1"] that cannot match [src="/?mirror=1#1"]
+  — an hour of "stale binary" theories over a quote.)  All 62 tests
+  green; test_serve now pins the cockpit's mirror structure.
   Next: **M10** — the
-  geom-repr pilot (`talks/` + `Shine_raven` bridge, 10-min CGA intro
+  geom-rep pilot (`talks/` + `Shine_raven` bridge, 10-min CGA intro
   and steered 23-DoF arm).
 
 
