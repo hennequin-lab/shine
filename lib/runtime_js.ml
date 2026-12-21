@@ -10,6 +10,19 @@ var slides = Array.prototype.slice.call(document.querySelectorAll(".shine-slide"
 if (!slides.length) return;
 var cur = 0, steps = 1;
 
+/* mirror mode: a follower copy of the deck inside the cockpit
+   ([?mirror=1] renders the laser too, [?mirror=next] does not).
+   It never broadcasts or navigates itself — the cockpit drives it
+   over postMessage — and it does not poll for reloads: the cockpit
+   reloads its mirrors when the deck rebuilds.  Declared here, above
+   every use: the install-time guards below must read them, and var
+   hoisting would otherwise hand them [undefined] — which once gave
+   mirror=next the laser, mirrors click-to-advance, and mirrors
+   reload-polling, all at once. */
+var isMirror = /[?&]mirror=(1|next)(?:&|$)/.test(location.search);
+var mirrorLaser = /[?&]mirror=1(?:&|$)/.test(location.search);
+if (isMirror) document.documentElement.classList.add("shine-mirror");
+
 /* presenter cockpit: broadcast state to [/presenter]; listen for laser */
 var bc = null;
 try { bc = new BroadcastChannel("shine-deck"); } catch (e) {}
@@ -80,15 +93,6 @@ fit();
 
 var isShot = /[?&]shot=1(?:&|$)/.test(location.search);
 if (isShot) document.documentElement.classList.add("shine-shot");
-
-/* mirror mode: a follower copy of the deck inside the cockpit
-   ([?mirror=1] renders the laser too, [?mirror=next] does not).
-   It never broadcasts or navigates itself — the cockpit drives it
-   over postMessage — and it does not poll for reloads: the cockpit
-   reloads its mirrors when the deck rebuilds. */
-var isMirror = /[?&]mirror=(1|next)(?:&|$)/.test(location.search);
-var mirrorLaser = /[?&]mirror=1(?:&|$)/.test(location.search);
-if (isMirror) document.documentElement.classList.add("shine-mirror");
 
 function syncLiveStep(){
   var lp = slides[cur].querySelectorAll(".shine-live[data-live]");

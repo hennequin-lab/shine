@@ -6,6 +6,7 @@
 <iframe id="A" src="/" style="display:none"></iframe>
 <iframe id="B" src="/?mirror=1#1" style="display:none"></iframe>
 <iframe id="C" src="/presenter" style="display:none"></iframe>
+<iframe id="D" src="/?mirror=next#3" style="display:none"></iframe>
 <script>
 "use strict";
 var out = [];
@@ -98,12 +99,15 @@ function run(){
   /* the laser broadcast renders on the leader and on the laser mirror */
   p = p.then(function(){ bc.postMessage(JSON.stringify({laser:{x:0.5, y:0.5}})); });
   p = p.then(function(){
-    return step("laser renders on the deck and the current mirror", function(){
+    return step("laser renders on the deck and the current mirror only", function(){
       ["A", "B"].forEach(function(id){
         var el = activeDoc(id).getElementById("shine-laser");
         if (!el) throw "no laser element in " + id;
         if (el.style.opacity !== "1") throw id + " laser not lit";
       });
+      var d = activeDoc("D").getElementById("shine-laser");
+      if (d && d.style.opacity === "1")
+        throw "the next mirror lit up (it must never render the laser)";
     }, function(){
       return ["A", "B"].every(function(id){
         var el = activeDoc(id).getElementById("shine-laser");
@@ -125,16 +129,26 @@ function run(){
   p = p.then(function(){
     var g = activeDoc("C").getElementById("laser-glass");
     var r = g.getBoundingClientRect();
+    /* the pane's extreme bottom: over the letterbox bar — the dot must
+       clamp to the slide's own bottom edge, proving the sweep maps
+       through the canvas rect rather than the pane's */
     g.dispatchEvent(new PointerEvent("pointermove", {
       bubbles: true, clientX: r.left + r.width / 2,
-      clientY: r.top + r.height / 2 }));
+      clientY: r.top + r.height - 2 }));
   });
   p = p.then(function(){
-    return step("sweeping the cockpit glass lights the laser", function(){
+    return step("sweeping the pane bottom pins the dot to the slide bottom", function(){
       ["A", "B"].forEach(function(id){
         var el = activeDoc(id).getElementById("shine-laser");
         if (!el || el.style.opacity !== "1")
           throw id + " laser not lit from the cockpit glass";
+        var d = activeDoc(id), c = d.getElementById("shine-canvas");
+        var top = c.offsetTop, bot = top + c.offsetHeight;
+        var y = parseFloat(el.style.top) || 0;
+        if (y < top - 1 || y > bot + 1)
+          throw id + " dot at " + y + "px escaped the canvas (" + top + ".." + bot + ")";
+        if (bot - y > 8)
+          throw id + " dot sits " + (bot - y) + "px above the slide bottom — still pane-mapped?";
       });
     }, function(){
       return ["A", "B"].every(function(id){

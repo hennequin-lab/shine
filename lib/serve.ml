@@ -349,8 +349,24 @@ nextFrame.addEventListener("load", syncFrames);
    slide — the mirror here and the projected deck both render the dot */
 var glass = document.getElementById("laser-glass");
 var hint = document.getElementById("laser-hint");
+/* the laser lands where the audience looks: the slide's canvas,
+   letterboxed inside the mirror — not the pane (whose bars would
+   stretch the y axis).  The canvas rect is in the iframe's space;
+   offset it into this page's. */
+function laserTargetRect(){
+  try {
+    var fr = curFrame.getBoundingClientRect();
+    var c = curFrame.contentDocument.getElementById("shine-canvas");
+    if (c){
+      var r = c.getBoundingClientRect();
+      return { left: fr.left + r.left, top: fr.top + r.top,
+               width: r.width, height: r.height };
+    }
+  } catch (e) {}
+  return glass.getBoundingClientRect();
+}
 glass.addEventListener("pointermove", function(e){
-  var r = glass.getBoundingClientRect();
+  var r = laserTargetRect();
   var x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   var y = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
   hint.style.opacity = "0";

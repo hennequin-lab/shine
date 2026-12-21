@@ -576,6 +576,21 @@ verify in browser, update §6.
   the cockpit's mirrors/notes work on any device (they live inside
   the cockpit page), but the laser and the deck-following need the
   deck tab and the cockpit in the same browser.
+- **S24 addendum 2 (owner-found, live)**: the laser was (a) offset
+  vertically and (b) lighting the next-slide mirror.  Root causes:
+  (a) the glass normalized coordinates over the whole pane, but the
+  mirror's 16:9 canvas letterboxes inside it — the sweep now maps
+  through the canvas' own rect (iframe offset + in-iframe rect,
+  same-origin), clamping over the bars.  (b) a **var-hoisting bug**:
+  [isMirror]/[mirrorLaser] were declared *below* the listener
+  install that guards on them — at install time both read
+  [undefined], so [!isMirror] was true on every page and
+  mirror=next received the laser handler (mirrors also received
+  click-to-advance and /changed polling from the same broken
+  guards).  Declarations moved above every use; one ordering, three
+  bugs.  The selftest now pins both: a [mirror=next] frame that must
+  stay dark, and a pane-bottom sweep whose dot must sit on the
+  slide's bottom edge, not the pane's — 10/10 twice.
   Next: **M10** — the
   geom-rep pilot (`talks/` + `Shine_raven` bridge, 10-min CGA intro
   and steered 23-DoF arm).
